@@ -1,0 +1,616 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080808">
+<meta name="description" content="Your personal GitHub-backed file drive.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Debian Drive">
+<link rel="icon" type="image/svg+xml" href="./icons/debian-drive.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<title>Debian Drive</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#000;color:#fff;font:15px system-ui;padding:25px}
+.shell{max-width:1000px;margin:auto}
+.brand{display:flex;align-items:center;gap:13px;font-size:23px;font-weight:800}
+.logo{width:44px;height:44px;object-fit:contain}
+.panel{max-width:570px;margin:7vh auto;background:#111;border:1px solid #444;border-radius:22px;padding:26px}
+h1{font-size:28px;margin:0 0 8px}
+.muted{color:#ccc}
+.qr{border:1px solid #777;border-radius:17px;padding:22px;text-align:center;background:#080808}
+.primary{background:#b91c1c;border:1px solid #ef4444;border-radius:12px;padding:15px;color:white;font-weight:750;width:100%;cursor:pointer}
+.secondary{background:#191919;border:1px solid #777;border-radius:11px;padding:11px;color:white;cursor:pointer}
+input{width:100%;padding:13px;background:#050505;color:white;border:1px solid #888;border-radius:10px;margin:8px 0}
+.row{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+.status{white-space:pre-wrap;min-height:24px;margin-top:14px}
+.notice{background:#1b1b1b;border-left:3px solid #ffdf00;padding:10px;margin-top:16px;font-size:13px}
+details{border-top:1px solid #333;margin-top:16px;padding-top:12px}
+summary{cursor:pointer;font-weight:650}
+#video{width:100%;margin-top:12px}
+.hidden{display:none!important}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.filelist{border:1px solid #444;border-radius:14px;margin-top:20px;overflow:hidden}
+.file{padding:13px;border-bottom:1px solid #333;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.file small{display:block;color:#bbb}
+.file button{background:#191919;border:1px solid #666;border-radius:9px;color:white;padding:7px 10px;cursor:pointer}
+.file-name{min-width:180px;overflow-wrap:anywhere}
+#progress{height:8px;background:#222;border-radius:99px;overflow:hidden;margin-top:10px}
+#transfer{margin:12px 0;padding:10px;border:1px solid #444;border-radius:10px;display:none}
+#transfer progress{width:100%;height:10px;accent-color:#ef4444}
+#progress>div{height:100%;width:0;background:#ef4444;transition:width .15s}
+.storage-seg{height:16px;border:1px solid #777;border-radius:4px;background:#171717;overflow:hidden;position:relative}.storage-seg>i{display:block;height:100%;width:0;background:#ef4444}.storage-seg small{display:block;text-align:center;font-size:10px;color:#ddd;margin-top:3px}
+#preview{position:fixed;inset:4vh 4vw;background:#101010;border:1px solid #555;border-radius:16px;z-index:5;padding:16px;display:none}
+#preview{overflow:auto}
+#preview iframe{width:100%;height:calc(92vh - 110px);border:0;background:white}
+#previewContent{height:calc(92vh - 90px);overflow:auto;background:#181818;border-radius:10px;padding:12px}
+#previewContent img{max-width:100%;height:auto}#previewContent video,#previewContent audio{max-width:100%;width:100%}
+#previewContent pre{white-space:pre-wrap;overflow-wrap:anywhere}#previewContent table{border-collapse:collapse;max-width:100%;background:#fff;color:#111}#previewContent td,#previewContent th{border:1px solid #aaa;padding:5px}
+:focus-visible{outline:3px solid #ffdf00;outline-offset:3px}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+<div class="shell">
+
+<div class="brand">
+<img class="logo"
+src="https://images.teepublic.com/derived/production/designs/3541864_0/1542726890/i_p:c_000000,s_630,q_90.jpg"
+alt="Debian logo">
+Debian Drive
+</div>
+
+<section id="login" class="panel">
+<h1>Welcome back.</h1>
+<p class="muted">Connect your GitHub account once. Debian Drive can remember this browser.</p>
+
+<div class="qr">
+<div style="font-size:58px">▦</div>
+<b>Scan your GitHub token QR</b>
+<p class="muted">Recommended · No typing required</p>
+<button class="primary" id="scan">Scan token QR</button>
+<video id="video" class="hidden" playsinline></video>
+</div>
+
+<details>
+<summary>Can't scan? Enter your full GitHub token</summary>
+<label>GitHub personal access token</label>
+<input id="pat" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…">
+<button class="secondary" id="connect">Connect and remember</button>
+</details>
+
+<div id="status" class="status"></div>
+<div class="notice">
+Your full token is saved in this browser's local storage for automatic sign-in. Anyone with access to this browser profile or scripts running on this site may be able to use it. Use a dedicated token with only the required repository permissions.
+</div>
+</section>
+
+<section id="drive" class="hidden">
+<div class="top">
+<div>
+<h1>My Drive</h1>
+<span id="account" class="muted"></span>
+</div>
+<div class="row">
+<button class="secondary" id="upload">Upload</button>
+<button class="secondary" id="refresh">Refresh</button>
+<button class="secondary" id="compact">Compact history (10 repos)</button>
+<button class="secondary" id="logout">Log out</button>
+</div>
+</div>
+<div class="row">
+ <button class="secondary" id="newFolder">＋ New folder</button>
+ <button class="secondary" id="upFolder">↑ Up</button>
+ <input id="search" placeholder="Search files and folders…" style="flex:1;min-width:180px">
+ <select id="sort" class="secondary" aria-label="Sort files">
+  <option value="name-asc">Name: A–Z</option><option value="name-desc">Name: Z–A</option>
+  <option value="size-desc">Size: largest</option><option value="size-asc">Size: smallest</option>
+  <option value="type">File type</option><option value="repo">Repository</option>
+ </select>
+</div>
+<div id="storagePanel" style="margin-top:16px;border:1px solid #444;border-radius:12px;padding:12px">
+ <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>Repository storage</b><span id="storageTotal" class="muted">Checking…</span></div>
+ <div id="storageSegments" style="display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;margin-top:10px"></div>
+ <div id="storageLabels" class="muted" style="font-size:12px;margin-top:8px">Each segment represents one repository; 10 GB per repo is shown as a reference guideline, not a guaranteed quota.</div>
+</div>
+<div id="crumbs" class="muted" style="margin-top:14px">My Drive</div>
+<input type="file" id="picker" multiple class="hidden">
+<div id="transfer"><span id="transferLabel">Transfer</span><progress id="transferBar" max="100" value="0"></progress></div>
+<div id="files" class="filelist"></div>
+<p id="driveStatus" class="muted"></p>
+</section>
+</div>
+
+<!-- Preview dialog: required by previewFile() -->
+<div id="preview" role="dialog" aria-modal="true" aria-labelledby="previewTitle">
+ <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px">
+  <b id="previewTitle">Preview</b>
+  <button class="secondary" id="closePreview" type="button">Close</button>
+ </div>
+ <div id="previewContent"></div>
+</div>
+
+<script>
+// Never put a PAT in this public file. Enter the full token once in the UI.
+const OWNER = "helsusur";
+const REPOS = Array.from({length:10},(_,i)=>`gd${i+1}`);
+
+let token="",stream=null,raf=0;
+const $=id=>document.getElementById(id);
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({
+"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+}[c]));
+
+function status(s){$("status").textContent=s}
+
+async function gh(url,opt={}){
+ let r;
+ try{
+  r=await fetch("https://api.github.com"+url,{
+   ...opt,
+   headers:{
+    Authorization:"Bearer "+token,
+    Accept:"application/vnd.github+json",
+    "X-GitHub-Api-Version":"2022-11-28",
+    ...(opt.headers||{})
+   },
+   cache:"no-store"
+  });
+ }catch(e){
+  throw Error("Could not reach GitHub API. Check internet, extensions and firewall. "+e.message);
+ }
+ if(!r.ok){
+  let j={};
+  try{j=await r.json()}catch{}
+  throw Error(`GitHub ${r.status}: ${j.message||r.statusText}`);
+ }
+ return r;
+}
+
+function save(t){
+ try{localStorage.setItem("ddDebianDrivePAT",t);}
+ catch(e){throw Error("Could not save login: "+e.message);}
+}
+function savedToken(){try{return localStorage.getItem("ddDebianDrivePAT")||localStorage.getItem("gentooDrivePAT")||"";}catch{return "";}}
+function forgetToken(){try{localStorage.removeItem("ddDebianDrivePAT");localStorage.removeItem("gentooDrivePAT");}catch{}}
+
+function stop(){
+ if(stream)stream.getTracks().forEach(t=>t.stop());
+ stream=null;
+ if(raf)cancelAnimationFrame(raf);
+ $("video").classList.add("hidden");
+}
+
+async function login(t){
+ token=t;
+ status("Checking token with GitHub...");
+ try{
+  let r=await gh("/user");
+  let me=await r.json();
+  if(OWNER==="YOUR_GITHUB_USERNAME")
+   throw Error("Set OWNER in index.html first.");
+  await save(token);
+  stop();
+  $("login").classList.add("hidden");
+  $("drive").classList.remove("hidden");
+  $("account").textContent="Connected as "+me.login;
+  await load();
+ }catch(e){
+  token="";
+  status("Connection failed:\n"+e.message);
+ }
+}
+
+$("connect").onclick=()=>{
+ let t=$("pat").value.trim();
+ if(!/^(github_pat_|ghp_)/.test(t))return status("Enter a full GitHub PAT (github_pat_… or ghp_…).");
+ login(t);
+};
+
+$("scan").onclick=async()=>{
+ if(!navigator.mediaDevices?.getUserMedia)
+  return status("Camera requires HTTPS or localhost.");
+ if(!("BarcodeDetector" in window))
+  return status("QR detection unsupported. Try Chrome or Edge.");
+ try{
+  let detector=new BarcodeDetector({formats:["qr_code"]});
+  stream=await navigator.mediaDevices.getUserMedia({
+   video:{facingMode:{ideal:"environment"}}
+  });
+  let v=$("video");
+  v.srcObject=stream;
+  v.classList.remove("hidden");
+  await v.play();
+  status("Camera active. Hold QR in view.");
+  async function tick(){
+   if(!stream)return;
+   try{
+    let codes=await detector.detect(v);
+    if(codes.length){
+     let raw=codes[0].rawValue;
+     stop();
+     if(raw.startsWith("github_pat_")||raw.startsWith("ghp_"))
+      login(raw);
+     else status("QR does not contain a recognised GitHub PAT.");
+    }else raf=requestAnimationFrame(tick);
+   }catch(e){stop();status("QR error: "+e.message)}
+  }
+  tick();
+ }catch(e){stop();status("Camera error: "+e.message)}
+};
+
+
+
+const BUILD_ID="2026.12.29-2";
+let currentFolder="",inventory=[],repoLoadedCount=0;
+const protectedName=n=>/^loaded (?:[1-9]|10)(?:\.[^.]+)?$/i.test(n);
+const markerName=n=>/^loaded (?:[1-9]|10)(?:\.[^.]+)?$/i.test(n);
+const pathJoin=(a,b)=>[a,b].filter(Boolean).join("/");
+const parentPath=p=>p.includes("/")?p.slice(0,p.lastIndexOf("/")):"";
+const basename=p=>p.split("/").pop();
+function fuzzyScore(q,s){
+ q=q.toLowerCase();s=s.toLowerCase();if(!q)return 1;
+ if(s.includes(q))return 100-q.length+s.length/100;
+ let i=0;for(const c of s){if(c===q[i])i++;if(i===q.length)break;}
+ return i===q.length?50-q.length:0;
+}
+function extOf(name){const i=name.lastIndexOf(".");return i>0?name.slice(i+1).toLowerCase():"";}
+function fileIcon(name){
+ const e=extOf(name);
+ const groups={
+  pdf:["pdf"],word:["doc","docx","odt","rtf"],sheet:["xls","xlsx","csv","ods"],
+  slide:["ppt","pptx","odp"],image:["png","jpg","jpeg","gif","webp","svg","bmp","ico"],
+  video:["mp4","mkv","mov","webm","avi"],audio:["mp3","wav","ogg","flac","m4a"],
+  archive:["zip","7z","rar","tar","gz"],code:["html","htm","css","js","mjs","ts","py","java","c","cpp","json","xml","yml","yaml","sh"],
+  text:["txt","md","log"]
+ };
+ for(const [icon,extensions] of Object.entries(groups))if(extensions.includes(e))return ({pdf:"📕",word:"📘",sheet:"📗",slide:"📙",image:"🖼️",video:"🎬",audio:"🎵",archive:"🗜️",code:"💻",text:"📄"})[icon];
+ return "📦";
+}
+function transfer(label,pct){$("transfer").style.display="block";$("transferLabel").textContent=label;$("transferBar").value=Math.max(0,Math.min(100,pct));}
+function transferDone(){ $("transfer").style.display="none"; $("transferBar").value=0; }
+async function repoTree(repo){
+ try{
+  const info=await(await gh(`/repos/${OWNER}/${repo}`)).json();
+  const r=await gh(`/repos/${OWNER}/${repo}/git/trees/${encodeURIComponent(info.default_branch)}?recursive=1`);
+  return(await r.json()).tree||[];
+ }catch(e){if(String(e.message).includes("409")||String(e.message).includes("empty"))return[];throw e;}
+}
+
+const MANIFEST_PATH="_dd_debian_drive_manifest.json";
+const GITHUB_REPO_GUIDELINE_BYTES=10*1024*1024*1024;
+async function ghJson(url,opt={}){
+ const r=await gh(url,{...opt,headers:{"Content-Type":"application/json",...(opt.headers||{})}});
+ return await r.json();
+}
+function refPath(branch){return "/git/ref/heads/"+branch.split("/").map(encodeURIComponent).join("/");}
+function updateRefPath(branch){return "/git/refs/heads/"+branch.split("/").map(encodeURIComponent).join("/");}
+async function compactRepo(repo){
+ const meta=await ghJson(`/repos/${OWNER}/${repo}`);
+ const branch=meta.default_branch;
+ if(!branch)throw Error(`${repo}: default branch unavailable.`);
+ const ref=await ghJson(`/repos/${OWNER}/${repo}${refPath(branch)}`);
+ const oldCommit=await ghJson(`/repos/${OWNER}/${repo}/git/commits/${ref.object.sha}`);
+ const tree=await ghJson(`/repos/${OWNER}/${repo}/git/trees/${oldCommit.tree.sha}?recursive=1`);
+ if(tree.truncated)throw Error(`${repo}: tree is truncated; refusing to rewrite it.`);
+ const entries=(tree.tree||[]).filter(x=>x.type!=="tree").map(x=>({path:x.path,mode:x.mode,type:x.type,sha:x.sha}));
+ const newTree=await ghJson(`/repos/${OWNER}/${repo}/git/trees`,{method:"POST",body:JSON.stringify({tree:entries})});
+ const newCommit=await ghJson(`/repos/${OWNER}/${repo}/git/commits`,{method:"POST",body:JSON.stringify({
+  message:"Debian Drive snapshot (history compacted)",tree:newTree.sha,parents:[]
+ })});
+ await ghJson(`/repos/${OWNER}/${repo}${updateRefPath(branch)}`,{method:"PATCH",body:JSON.stringify({sha:newCommit.sha,force:true})});
+ return newCommit.sha;
+}
+async function compactAll(){
+ if(!confirm("Rewrite the default branch in all 10 Debian Drive repositories as new root commits? This removes visible parent history from those branches. It is destructive to commit ancestry. GitHub may retain unreachable objects until garbage collection, so storage may not shrink immediately."))return;
+ const b=$("compact");b.disabled=true;let done=0,errors=[];
+ try{
+  for(let i=0;i<REPOS.length;i++){
+   $("driveStatus").textContent=`Compacting history ${i+1}/10: ${REPOS[i]}…`;
+   try{await compactRepo(REPOS[i]);done++;}catch(e){errors.push(`${REPOS[i]}: ${e.message}`);}
+  }
+  $("driveStatus").textContent=`History compacted in ${done}/10 repositories.`+(errors.length?"\n"+errors.join("\n"):"");
+  await loadStorage();
+ }finally{b.disabled=false;}
+}
+$("compact").onclick=compactAll;
+async function loadStorage(){
+ const segments=$("storageSegments");segments.innerHTML="";
+ let total=0,rows=[];
+ for(let i=0;i<REPOS.length;i++){
+  const repo=REPOS[i];
+  try{
+   const info=await ghJson(`/repos/${OWNER}/${repo}`);
+   const bytes=(info.size||0)*1024;total+=bytes;rows.push({repo,bytes});
+  }catch(e){rows.push({repo,bytes:null,error:e.message});}
+ }
+ for(const row of rows){
+  const cell=document.createElement("div");cell.className="storage-seg";
+  const fill=document.createElement("i");
+  fill.style.width=row.bytes===null?"0%":Math.min(100,row.bytes/GITHUB_REPO_GUIDELINE_BYTES*100)+"%";
+  cell.append(fill);
+  cell.title=row.bytes===null?`${row.repo}: unavailable`:`${row.repo}: ${(row.bytes/1073741824).toFixed(2)} GB`;
+  const wrap=document.createElement("div");wrap.append(cell);
+  const lab=document.createElement("small");lab.textContent=row.repo.replace("gd","");
+  wrap.append(lab);segments.append(wrap);
+ }
+ $("storageTotal").textContent=`${(total/1073741824).toFixed(2)} GB across ${rows.filter(x=>x.bytes!==null).length}/10 repos`;
+}
+async function readManifest(){
+ try{const j=await ghJson(`/repos/${OWNER}/${REPOS[0]}/contents/${MANIFEST_PATH}`);return JSON.parse(decodeURIComponent(escape(atob((j.content||"").replace(/\\n/g,"")))));}
+ catch(e){return {files:[]};}
+}
+async function writeManifest(){
+ const files=inventory.map(x=>({name:x.name,path:x.path,repository:x.repo,size:x.size,kind:x.chunks?"chunked":"single-blob",...(x.chunks?{chunks:x.chunks}:{})}));
+ const manifest={format:"dd-debian-drive-manifest",version:1,updatedAt:new Date().toISOString(),repositories:REPOS,files};
+ const repo=REPOS[0],path=MANIFEST_PATH;
+ let sha;
+ try{const existing=await ghJson(`/repos/${OWNER}/${repo}/contents/${path}`);sha=existing.sha;}catch(e){}
+ const body={message:"Debian Drive: update rebuild manifest",content:btoa(unescape(encodeURIComponent(JSON.stringify(manifest,null,2))))};
+ if(sha)body.sha=sha;
+ await ghJson(`/repos/${OWNER}/${repo}/contents/${path}`,{method:"PUT",body:JSON.stringify(body)});
+ await compactRepo(repo);
+}
+
+async function load(){
+ $("files").innerHTML="";$("driveStatus").textContent="Checking repositories…";
+ try{
+  inventory=[];repoLoadedCount=0;
+  for(let i=0;i<REPOS.length;i++){
+   const repo=REPOS[i],tree=await repoTree(repo);
+   const marker=`loaded ${i+1}`;
+   if(tree.some(x=>x.type==="blob"&&basename(x.path).toLowerCase()===marker))repoLoadedCount++;
+   for(const x of tree){
+    if(x.type==="blob"&&!markerName(basename(x.path))&&basename(x.path)!==MANIFEST_PATH&&!x.path.startsWith(".dd-debian-chunks/")&&!basename(x.path).toLowerCase().endsWith(".gitkeep"))
+     inventory.push({repo,path:x.path,name:basename(x.path),size:x.size||0,type:"file"});
+   }
+  }
+  const saved=await readManifest();
+  for(const f of (saved.files||[]).filter(x=>x.kind==="chunked"))inventory.push({repo:f.repository||f.chunks?.[0]?.repo,path:f.path,name:f.name,size:f.size||0,type:"file",chunks:f.chunks});
+  draw();await loadStorage();
+ }catch(e){$("driveStatus").textContent="Storage listing failed: "+e.message;}
+}
+function draw(){
+ const q=$("search").value.trim(),prefix=currentFolder?currentFolder+"/":"",dirs=new Set();
+ for(const x of inventory)if(x.path.startsWith(prefix)){const rest=x.path.slice(prefix.length);if(rest.includes("/"))dirs.add(rest.split("/")[0]);}
+ let items=[...[...dirs].map(name=>({type:"folder",name,path:pathJoin(currentFolder,name),size:0})),...inventory.filter(x=>parentPath(x.path)===currentFolder)];
+ if(q)items=items.map(x=>({...x,score:fuzzyScore(q,x.name+" "+x.path)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score);
+ const sort=$("sort").value;
+ if(!q)items.sort((a,b)=>{
+  if(a.type!==b.type)return a.type==="folder"?-1:1;
+  if(sort==="name-desc")return b.name.localeCompare(a.name);
+  if(sort==="size-desc")return (b.size||0)-(a.size||0);
+  if(sort==="size-asc")return (a.size||0)-(b.size||0);
+  if(sort==="type")return extOf(a.name).localeCompare(extOf(b.name))||a.name.localeCompare(b.name);
+  if(sort==="repo")return (a.repo||"").localeCompare(b.repo||"")||a.name.localeCompare(b.name);
+  return a.name.localeCompare(b.name);
+ });
+ $("crumbs").textContent="My Drive"+(currentFolder?" / "+currentFolder.split("/").join(" / "):"");
+ $("files").innerHTML="";
+ for(const f of items){
+  const el=document.createElement("div");el.className="file";
+  const left=document.createElement("span");left.className="file-name";
+  left.textContent=(f.type==="folder"?"📁 ":fileIcon(f.name)+" ")+f.name;
+  const small=document.createElement("small");small.textContent=f.type==="folder"?"Folder":`${f.repo} · ${(f.size/1048576).toFixed(2)} MB`;
+  left.append(small);
+  const actions=document.createElement("span");
+  const add=(label,fn)=>{const b=document.createElement("button");b.textContent=label;b.onclick=fn;actions.append(b);};
+  if(f.type==="folder"){add("Open",()=>{currentFolder=f.path;draw();});add("Rename",()=>renameFolder(f));add("Delete",()=>deleteFolder(f));}
+  else{if(canPreview(f.name))add("Preview",()=>previewFile(f).catch(err=>alert("Preview failed: "+(err?.message||err))));add("Download",()=>downloadFile(f));add("Rename",()=>renameFile(f));add("Delete",()=>deleteFile(f));}
+  el.append(left,actions);$("files").append(el);
+ }
+ $("driveStatus").textContent=`${items.length} items shown · ${inventory.length} files · ${Math.min(10,Math.max(0,repoLoadedCount))}/10 repositories marked as loaded · build ${BUILD_ID}`;
+ if(!items.length)$("files").textContent=q?"No matching files or folders.":"This folder is empty.";
+}
+async function chooseRepo(size=0){
+ let best=null,min=Infinity;
+ for(const repo of REPOS){
+  const tree=await repoTree(repo),used=tree.reduce((s,x)=>s+(x.size||0),0);
+  if(used+size<min){min=used+size;best=repo;}
+ }
+ if(!best)throw Error("No repository available.");
+ return best;
+}
+function xhrRequest(url,method,body,onProgress,responseType="json"){
+ return new Promise((resolve,reject)=>{
+  const x=new XMLHttpRequest();x.open(method,"https://api.github.com"+url);
+  x.setRequestHeader("Authorization","Bearer "+token);
+  x.setRequestHeader("Accept","application/vnd.github+json");
+  x.setRequestHeader("Content-Type","application/json");
+  x.setRequestHeader("X-GitHub-Api-Version","2022-11-28");
+  x.responseType=responseType;
+  x.upload.onprogress=e=>{if(e.lengthComputable&&onProgress)onProgress(e.loaded/e.total*100);};
+  x.onprogress=e=>{if(e.lengthComputable&&onProgress)onProgress(e.loaded/e.total*100);};
+  x.onload=()=>{if(x.status>=200&&x.status<300)resolve(x.response);else{let m=x.response?.message||x.statusText;reject(Error(`GitHub ${x.status}: ${m}`));}};
+  x.onerror=()=>reject(Error("Network error while contacting GitHub."));
+  x.onabort=()=>reject(Error("Transfer cancelled."));
+  x.send(body);
+ });
+}
+async function putFile(repo,path,file,message,onProgress){
+ const b64=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(",")[1]);r.onerror=no;r.readAsDataURL(file);});
+ const body=JSON.stringify({message,content:b64});
+ await xhrRequest(`/repos/${OWNER}/${repo}/contents/${path.split("/").map(encodeURIComponent).join("/")}`,"PUT",body,pct=>{if(onProgress)onProgress(pct);else transfer(`Uploading ${file.name}: ${pct.toFixed(0)}%`,pct);});
+}
+const CHUNK_BYTES=20*1024*1024;
+async function uploadChunked(file,target){
+ const id=crypto.randomUUID(),chunks=[],usedRepos=new Set(),count=Math.ceil(file.size/CHUNK_BYTES);
+ for(let i=0;i<count;i++){
+  const start=i*CHUNK_BYTES,end=Math.min(file.size,start+CHUNK_BYTES),part=file.slice(start,end);
+  const repo=await chooseRepo(part.size),partPath=`.dd-debian-chunks/${id}/part-${String(i+1).padStart(5,"0")}`;
+  await putFile(repo,partPath,part,`Debian Drive chunk ${i+1}/${count} for ${file.name}`,pct=>transfer(`Uploading ${file.name} · part ${i+1}/${count}`,(i+pct/100)/count*100));
+  chunks.push({repo,path:partPath,size:part.size});usedRepos.add(repo);
+ }
+ for(const repo of usedRepos)await compactRepo(repo);
+ inventory.push({repo:chunks[0].repo,path:target,name:file.name,size:file.size,type:"file",chunks});
+ await writeManifest();
+}
+$("upload").onclick=()=>$("picker").click();
+$("picker").onchange=async()=>{
+ const files=[...$("picker").files];
+ for(const f of files){
+  const target=pathJoin(currentFolder,f.name);
+  if(inventory.some(x=>x.path.toLowerCase()===target.toLowerCase())){alert(`Skipped "${f.name}": that name already exists in this folder.`);continue;}
+  try{
+   $("driveStatus").textContent=`Preparing ${f.name}…`;
+   if(f.size>CHUNK_BYTES)await uploadChunked(f,target);
+   else{const repo=await chooseRepo(f.size);await putFile(repo,target,f,"Debian Drive upload: "+f.name);await compactRepo(repo);}
+  }catch(e){alert(`${f.name}: ${e.message}`);}
+  finally{transferDone();}
+ }
+ $("picker").value="";await load();try{await writeManifest();}catch(e){$("driveStatus").textContent+=" · Manifest update failed: "+e.message;}finally{transferDone();}
+};
+$("newFolder").onclick=async()=>{
+ const name=prompt("New folder name:");if(!name)return;
+ if(/[\\/]/.test(name)||name==="."||name==="..")return alert("Choose a simple folder name.");
+ const path=pathJoin(currentFolder,name);
+ if(inventory.some(x=>x.path===path||x.path.startsWith(path+"/")))return alert("That folder already exists.");
+ try{const repo=await chooseRepo();const f=new File([""],".gitkeep");await putFile(repo,pathJoin(path,".gitkeep"),f,"Create folder: "+name);await compactRepo(repo);await load();await writeManifest();}catch(e){alert(e.message);}
+};
+$("upFolder").onclick=()=>{currentFolder=parentPath(currentFolder);draw();};
+$("search").oninput=draw;$("sort").onchange=draw;
+function canPreview(name){
+ const e=extOf(name);
+ return ["pdf","png","jpg","jpeg","gif","webp","bmp","svg","mp4","webm","mov","mp3","wav","ogg","m4a","txt","md","log","json","xml","csv","html","htm","css","js","mjs","ts","py","java","c","cpp","yml","yaml","sh","docx","xlsx","xls","ods"].includes(e);
+}
+async function fetchRaw(repo,path,onProgress){
+ return new Promise((resolve,reject)=>{
+  const x=new XMLHttpRequest();
+  x.open("GET",`https://api.github.com/repos/${OWNER}/${repo}/contents/${path.split("/").map(encodeURIComponent).join("/")}`);
+  x.setRequestHeader("Authorization","Bearer "+token);
+  x.setRequestHeader("Accept","application/vnd.github.raw");
+  x.setRequestHeader("X-GitHub-Api-Version","2022-11-28");
+  x.responseType="blob";
+  x.onprogress=e=>{if(e.lengthComputable&&onProgress)onProgress(e.loaded/e.total*100);};
+  x.onload=()=>{if(x.status>=200&&x.status<300)resolve(x.response);else reject(Error(`GitHub ${x.status}: ${x.statusText||"Could not read file"}`));};
+  x.onerror=()=>reject(Error("Network error while downloading from GitHub."));
+  x.send();
+ });
+}
+async function getFileBlob(f,onProgress){
+ if(f.chunks){
+  const parts=[];let done=0;
+  for(let i=0;i<f.chunks.length;i++){
+   const c=f.chunks[i];
+   const part=await fetchRaw(c.repo,c.path,pct=>onProgress?.((done+c.size*pct/100)/f.size*100));
+   parts.push(part);done+=c.size;
+  }
+  return new Blob(parts);
+ }
+ return await fetchRaw(f.repo,f.path,onProgress);
+}
+async function downloadFile(f){
+ try{
+  const blob=await getFileBlob(f,pct=>transfer(`Downloading ${f.name}: ${pct.toFixed(0)}%`,pct));
+  transferDone();const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),120000);
+ }catch(e){transferDone();alert(e.message);}
+}
+function showPreviewError(message){$("previewContent").textContent=message;}
+async function previewFile(f){
+ if(!canPreview(f.name))return;
+ const box=$("previewContent"),panel=$("preview"),title=$("previewTitle"),e=extOf(f.name);
+ if(!box||!panel||!title)throw Error("Preview panel is missing. Reload the latest Debian Drive HTML file.");
+ box.innerHTML="Loading preview…";title.textContent=f.name;panel.style.display="block";
+ let blob;
+ try{blob=await getFileBlob(f,pct=>transfer(`Loading preview ${f.name}: ${pct.toFixed(0)}%`,pct));transferDone();}
+ catch(err){transferDone();showPreviewError("Preview could not be loaded: "+err.message);return;}
+ const url=URL.createObjectURL(blob);box.innerHTML="";
+ try{
+  if(["png","jpg","jpeg","gif","webp","bmp","svg"].includes(e)){const img=document.createElement("img");img.src=url;img.alt=f.name;box.append(img);}
+  else if(["mp4","webm","mov"].includes(e)){const v=document.createElement("video");v.controls=true;v.src=url;box.append(v);}
+  else if(["mp3","wav","ogg","m4a"].includes(e)){const a=document.createElement("audio");a.controls=true;a.src=url;box.append(a);}
+  else if(e==="pdf"){
+   if(!window.pdfjsLib)throw Error("PDF.js could not load. Check your internet connection.");
+   pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+   const data=new Uint8Array(await blob.arrayBuffer()),pdf=await pdfjsLib.getDocument({data}).promise;
+   for(let n=1;n<=pdf.numPages;n++){const page=await pdf.getPage(n),viewport=page.getViewport({scale:1.25}),canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");canvas.width=viewport.width;canvas.height=viewport.height;canvas.style.maxWidth="100%";canvas.style.display="block";canvas.style.margin="0 auto 14px";box.append(canvas);await page.render({canvasContext:ctx,viewport}).promise;}
+  }else if(e==="docx"){
+   if(!window.mammoth)throw Error("DOCX preview library could not load.");
+   const result=await mammoth.convertToHtml({arrayBuffer:await blob.arrayBuffer()});box.innerHTML=result.value||"No document text found.";
+  }else if(["xlsx","xls","ods","csv"].includes(e)){
+   if(!window.XLSX)throw Error("Spreadsheet preview library could not load.");
+   const wb=e==="csv"?XLSX.read(await blob.text(),{type:"string"}):XLSX.read(await blob.arrayBuffer(),{type:"array"});
+   const first=wb.SheetNames[0];box.innerHTML=XLSX.utils.sheet_to_html(wb.Sheets[first]);
+  }else if(["html","htm"].includes(e)){
+   const frame=document.createElement("iframe");frame.setAttribute("sandbox","");frame.srcdoc=await blob.text();box.append(frame);
+  }else{
+   const pre=document.createElement("pre");pre.textContent=await blob.text();box.append(pre);
+  }
+  box.dataset.objectUrl=url;
+ }catch(err){URL.revokeObjectURL(url);showPreviewError("Preview error: "+err.message);}
+}
+function closePreview(){const box=$("previewContent"),u=box.dataset.objectUrl;if(u)URL.revokeObjectURL(u);delete box.dataset.objectUrl;box.innerHTML="";$("preview").style.display="none";}
+$("closePreview").onclick=closePreview;
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("preview").style.display==="block")closePreview();});
+
+async function deleteBlob(f){
+ const p=f.path.split("/").map(encodeURIComponent).join("/"),j=await(await gh(`/repos/${OWNER}/${f.repo}/contents/${p}`)).json();
+ await gh(`/repos/${OWNER}/${f.repo}/contents/${p}`,{method:"DELETE",body:JSON.stringify({message:"Debian Drive delete: "+f.name,sha:j.sha})});
+ await compactRepo(f.repo);
+}
+async function renameBlob(f,newPath){
+ const p=f.path.split("/").map(encodeURIComponent).join("/"),j=await(await gh(`/repos/${OWNER}/${f.repo}/contents/${p}`)).json();
+ const blob=await(await gh(`/repos/${OWNER}/${f.repo}/git/blobs/${j.sha}`)).json();
+ if(inventory.some(x=>x.path.toLowerCase()===newPath.toLowerCase()))throw Error("That name already exists.");
+ await gh(`/repos/${OWNER}/${f.repo}/contents/${newPath.split("/").map(encodeURIComponent).join("/")}`,{method:"PUT",body:JSON.stringify({message:"Debian Drive rename",content:blob.content.replace(/\n/g,"")})});
+ await deleteBlob(f);
+ await compactRepo(f.repo);
+}
+async function renameFile(f){
+ if(protectedName(f.name))return alert("Protected system marker: rename disabled.");
+ const name=prompt("New filename (include extension):",f.name);if(!name||name===f.name)return;
+ if(/[\\/]/.test(name)||protectedName(name))return alert("Invalid or reserved filename.");
+ try{if(f.chunks){f.name=name;f.path=pathJoin(parentPath(f.path),name);await writeManifest();}else await renameBlob(f,pathJoin(parentPath(f.path),name));await load();await writeManifest();}catch(e){alert(e.message);}
+}
+async function deleteFile(f){
+ if(protectedName(f.name))return alert("Protected system marker: deletion disabled.");
+ if(!confirm(`Delete ${f.name}?`))return;
+ try{if(f.chunks){for(const c of f.chunks)await deleteBlob({repo:c.repo,path:c.path,name:basename(c.path)});inventory=inventory.filter(x=>x!==f);await writeManifest();}else await deleteBlob(f);await load();await writeManifest();}catch(e){alert(e.message);}
+}
+async function renameFolder(f){
+ const name=prompt("New folder name:",f.name);if(!name||name===f.name)return;
+ if(/[\\/]/.test(name))return alert("Choose a simple folder name.");
+ const dest=pathJoin(parentPath(f.path),name);
+ if(inventory.some(x=>x.path===dest||x.path.startsWith(dest+"/")))return alert("That folder already exists.");
+ try{
+  for(const child of inventory.filter(x=>x.path.startsWith(f.path+"/"))){
+   if(protectedName(child.name))throw Error("Folder contains a protected repository marker.");
+   if(child.chunks){child.path=pathJoin(dest,child.path.slice(f.path.length+1));}
+   else await renameBlob(child,pathJoin(dest,child.path.slice(f.path.length+1)));
+  }
+  await writeManifest();await load();await writeManifest();
+ }catch(e){alert(e.message);}
+}
+async function deleteFolder(f){
+ if(!confirm(`Delete folder "${f.name}" and all its contents?`))return;
+ try{
+  const children=inventory.filter(x=>x.path.startsWith(f.path+"/"));
+  if(children.some(x=>protectedName(x.name)))throw Error("Folder contains a protected repository marker.");
+  for(const child of children){if(child.chunks){for(const c of child.chunks)await deleteBlob({repo:c.repo,path:c.path,name:basename(c.path)});}else await deleteBlob(child);}
+  inventory=inventory.filter(x=>!x.path.startsWith(f.path+"/"));
+  await writeManifest();await load();await writeManifest();
+ }catch(e){alert(e.message);}
+}
+$("refresh").onclick=load;
+$("logout").onclick=()=>{token="";forgetToken();stop();$("drive").classList.add("hidden");$("login").classList.remove("hidden");status("Logged out. Saved login cleared.");};
+(async()=>{const t=savedToken();if(t)await login(t);})();
+</script>
+<script>
+// PWA install support: service workers require HTTPS (GitHub Pages is supported).
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(err => console.warn('PWA offline support unavailable:', err));
+  });
+}
+</script>
+</body>
+</html>
